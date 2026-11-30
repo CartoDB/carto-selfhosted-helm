@@ -2130,8 +2130,8 @@ CARTO_SMTP_CA: {{ include "carto.smtp.configMapMountAbsolutePath" . | quote }}
 {{- end -}}
 
 {{/*
-Base URL of the in-cluster accounts-api service, which a disconnected install runs instead of
-CARTO's.
+Base URL of the in-cluster accounts-api service. It is deployed only on disconnected installs,
+which use it in place of CARTO's hosted accounts API.
 */}}
 {{- define "carto.accountsApi.internalUrl" -}}
 {{- printf "http://%s.%s.svc.%s" (include "carto.accountsApi.fullname" .) .Release.Namespace .Values.clusterDomain -}}

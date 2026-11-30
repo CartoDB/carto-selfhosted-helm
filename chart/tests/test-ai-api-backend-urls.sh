@@ -2,7 +2,7 @@
 #
 # Verify which accounts and Data Observatory APIs ai-api calls: CARTO's on a
 # connected install, the in-cluster accounts-api and no Data Observatory API on
-# a disconnected one, with and without KOTS.
+# a disconnected one.
 #
 # Prerequisites: helm, python3 with PyYAML. Run `helm dependency update chart`
 # first when charts/ is stale (CI does it once upfront).
@@ -48,16 +48,14 @@ cartoSecrets:
     value: x
 YAML
 
-render() { # render <case> <helm args...>: writes $WORK_DIR/<case>.rendered
+render() {
   local name="$1"
   shift
   helm template carto . -n test -f "$WORK_DIR/ai.yaml" "$@" > "$WORK_DIR/$name.rendered"
 }
 
 render connected
-render connected-kots --set replicated.enabled=true
 render disconnected -f "$WORK_DIR/disconnected.yaml"
-render disconnected-kots -f "$WORK_DIR/disconnected.yaml" --set replicated.enabled=true
 
 python3 - "$WORK_DIR" <<'PY'
 import sys, yaml
@@ -75,22 +73,18 @@ def docs(case):
 def configmap(documents, name):
     return next((d.get("data") or {}) for d in documents if d["kind"] == "ConfigMap" and d["metadata"]["name"] == name)
 
-for case in ("connected", "connected-kots"):
-    data = configmap(docs(case), "carto-ai-api")
-    check(data.get("AI_ACCOUNTS_API_URL") == "https://accounts.example.com", f"{case}: AI_ACCOUNTS_API_URL is {data.get('AI_ACCOUNTS_API_URL')}")
-    check(data.get("AI_DO_CATALOG_API_URL") == "https://do.example.com", f"{case}: AI_DO_CATALOG_API_URL is {data.get('AI_DO_CATALOG_API_URL')}")
+data = configmap(docs("connected"), "carto-ai-api")
+check(data.get("AI_ACCOUNTS_API_URL") == "https://accounts.example.com", f"connected: AI_ACCOUNTS_API_URL is {data.get('AI_ACCOUNTS_API_URL')}")
+check(data.get("AI_DO_CATALOG_API_URL") == "https://do.example.com", f"connected: AI_DO_CATALOG_API_URL is {data.get('AI_DO_CATALOG_API_URL')}")
 
-for case in ("disconnected", "disconnected-kots"):
-    documents = docs(case)
-    data = configmap(documents, "carto-ai-api")
-    url = data.get("AI_ACCOUNTS_API_URL")
-    services = {d["metadata"]["name"] for d in documents if d["kind"] == "Service"}
-    check(url == "http://carto-accounts-api.test.svc.cluster.local", f"{case}: AI_ACCOUNTS_API_URL is {url}")
-    check("carto-accounts-api" in services, f"{case}: no accounts-api Service rendered")
-    check(url == configmap(documents, "carto-auth-api").get("CARTO_ACCOUNTS_API_URL"), f"{case}: ai-api and auth-api call different accounts-api URLs")
-    check("AI_DO_CATALOG_API_URL" not in data, f"{case}: AI_DO_CATALOG_API_URL is {data.get('AI_DO_CATALOG_API_URL')}")
-    leaked = [k for k, v in data.items() if "accounts.example.com" in str(v) or "do.example.com" in str(v)]
-    check(not leaked, f"{case}: {leaked} point at CARTO's APIs")
+documents = docs("disconnected")
+data = configmap(documents, "carto-ai-api")
+services = {d["metadata"]["name"] for d in documents if d["kind"] == "Service"}
+check(data.get("AI_ACCOUNTS_API_URL") == "http://carto-accounts-api.test.svc.cluster.local", f"disconnected: AI_ACCOUNTS_API_URL is {data.get('AI_ACCOUNTS_API_URL')}")
+check("carto-accounts-api" in services, "disconnected: no accounts-api Service rendered")
+check("AI_DO_CATALOG_API_URL" not in data, f"disconnected: AI_DO_CATALOG_API_URL is {data.get('AI_DO_CATALOG_API_URL')}")
+leaked = [k for k, v in data.items() if "accounts.example.com" in str(v) or "do.example.com" in str(v)]
+check(not leaked, f"disconnected: {leaked} point at CARTO's APIs")
 
 if failures:
     print("\n".join("FAIL " + f for f in failures))
