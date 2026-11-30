@@ -23,7 +23,7 @@ data:
   CARTO_SPA_CLIENT_ID: {{ .Values.appConfigValues.disconnected.spaClient.clientId | quote }}
   CARTO_SPA_REDIRECT_URIS: {{ include "carto.authApi.spaClient.redirectUris" . | quote }}
   CARTO_ORG_ID: {{ .Values.appConfigValues.disconnected.orgId | quote }}
-  CARTO_ACCOUNTS_API_URL: {{ include "carto.authApi.internalAccountsApiUrl" . | quote }}
+  CARTO_ACCOUNTS_API_URL: {{ include "carto.accountsApi.internalUrl" . | quote }}
   {{- if eq .Values.appConfigValues.disconnected.protocol "oidc" }}
   CARTO_OIDC_ISSUER_URL: {{ .Values.appConfigValues.disconnected.oidc.issuerUrl | quote }}
   CARTO_OIDC_CLIENT_ID: {{ .Values.appConfigValues.disconnected.oidc.clientId | quote }}

@@ -46,3 +46,6 @@ jobs:
 
       - name: Verify checker leftover pod analyzer
         run: bash chart/tests/test-checker-leftover-pod.sh
+
+      - name: Verify ai-api backend URLs
+        run: bash chart/tests/test-ai-api-backend-urls.sh

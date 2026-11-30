@@ -2130,10 +2130,10 @@ CARTO_SMTP_CA: {{ include "carto.smtp.configMapMountAbsolutePath" . | quote }}
 {{- end -}}
 
 {{/*
-Base URL of the in-cluster accounts-api service that auth-api calls for quota checks and SSO
-group sync.
+Base URL of the in-cluster accounts-api service, which a disconnected install runs instead of
+CARTO's.
 */}}
-{{- define "carto.authApi.internalAccountsApiUrl" -}}
+{{- define "carto.accountsApi.internalUrl" -}}
 {{- printf "http://%s.%s.svc.%s" (include "carto.accountsApi.fullname" .) .Release.Namespace .Values.clusterDomain -}}
 {{- end -}}
 
