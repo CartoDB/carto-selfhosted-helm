@@ -49,3 +49,6 @@ jobs:
 
       - name: Verify ai-api backend URLs
         run: bash chart/tests/test-ai-api-backend-urls.sh
+
+      - name: Verify aiproxy probes send no auth header
+        run: bash chart/tests/test-aiproxy-probes.sh
