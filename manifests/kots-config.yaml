@@ -635,6 +635,13 @@ spec:
             Prepare your deployment for enabling CARTO AI. [More info](https://docs.carto.com/carto-self-hosted/guides/enable-agentic-gis-kots).
           type: bool
           default: "0"
+        - name: cartoAiDefaultOn
+          title: Turn on CARTO AI for new organizations
+          help_text: |-
+            New organizations start with CARTO AI on. Organizations that already exist keep their setting.
+          type: bool
+          default: "1"
+          when: '{{repl (ConfigOptionEquals "aiFeaturesEnabled" "1") }}'
         ## aiProxy
         - name: aiProxyDatabaseName
           title: AI Proxy Database name
