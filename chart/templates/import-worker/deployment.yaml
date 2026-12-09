@@ -124,6 +124,7 @@ spec:
             {{- include "carto._utils.generateSecretDefs" (dict "vars" (list
               "BIGQUERY_OAUTH2_CLIENT_SECRET"
               "CARTO_SELFHOSTED_INSTANCE_ID"
+              "BACKEND_MESSAGING_PAYLOAD_KEY"
               "ENCRYPTION_SECRET_KEY"
               "IMPORT_ACCESSKEYID"
               "IMPORT_AWS_ACCESS_KEY_ID"
@@ -144,6 +145,7 @@ spec:
             {{- $secretContent := include "carto._utils.generateSecretObjects" (dict "vars" (list
               "BIGQUERY_OAUTH2_CLIENT_SECRET"
               "CARTO_SELFHOSTED_INSTANCE_ID"
+              "BACKEND_MESSAGING_PAYLOAD_KEY"
               "ENCRYPTION_SECRET_KEY"
               "IMPORT_ACCESSKEYID"
               "IMPORT_AWS_ACCESS_KEY_ID"

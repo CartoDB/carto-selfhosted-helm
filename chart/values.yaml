@@ -408,6 +408,16 @@ appSecrets:
 ## @section CARTO secrets
 ## Secrets provided by CARTO. Some of them could be customized by the client.
 cartoSecrets:
+  ## @extra cartoSecrets.messagingPayloadKey The secret used to encrypt the payloads of internal job messages. Leave empty to send them unencrypted.
+  messagingPayloadKey:
+    ## @param cartoSecrets.messagingPayloadKey.value Value of the secret used to encrypt the payloads of internal job messages. One of `cartoSecrets.messagingPayloadKey.value` or `cartoSecrets.messagingPayloadKey.existingSecret` could be defined.
+    value: ""
+    ## @param cartoSecrets.messagingPayloadKey.existingSecret.name Name of the pre-existent secret containing the `cartoSecrets.messagingPayloadKey.existingSecret.key`. If `cartoSecrets.messagingPayloadKey.value` is defined, this value is going to be ignored and not used.
+    ## @param cartoSecrets.messagingPayloadKey.existingSecret.key Key to find in `cartoSecrets.messagingPayloadKey.existingSecret.name` where the value of `cartoSecrets.messagingPayloadKey` is found. If `cartoSecrets.messagingPayloadKey.value` is defined, this value is going to be ignored and not used.
+    ##
+    existingSecret:
+      name: ""
+      key: ""
   ## @extra cartoSecrets.encryptionSecretKey The secret used to encrypt the clients CARTO connections stored in the database.
   encryptionSecretKey:
     ## @param cartoSecrets.encryptionSecretKey.value Value of the secret used to encrypt the clients CARTO connections stored in the database. One of `cartoSecrets.encryptionSecretKey.value` or `cartoSecrets.encryptionSecretKey.existingSecret` could be defined.

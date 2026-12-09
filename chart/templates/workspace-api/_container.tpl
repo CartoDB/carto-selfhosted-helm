@@ -16,6 +16,7 @@ Rendered at the Deployment's container indentation; other callers re-indent it.
                   key: {{ include "carto.redis.existingsecret.key" . | quote }}
             {{- include "carto._utils.generateSecretDefs" (dict "vars" (concat (list
               "BIGQUERY_OAUTH2_CLIENT_SECRET"
+              "BACKEND_MESSAGING_PAYLOAD_KEY"
               "ENCRYPTION_SECRET_KEY"
               "LAUNCHDARKLY_SDK_KEY"
               "WORKSPACE_JWT_SECRET"
@@ -36,6 +37,7 @@ Rendered at the Deployment's container indentation; other callers re-indent it.
                 name: {{ template "carto.workspaceApi.configmapName" . }}
             {{- $secretContent := include "carto._utils.generateSecretObjects" (dict "vars" (concat (list
               "BIGQUERY_OAUTH2_CLIENT_SECRET"
+              "BACKEND_MESSAGING_PAYLOAD_KEY"
               "ENCRYPTION_SECRET_KEY"
               "LAUNCHDARKLY_SDK_KEY"
               "WORKSPACE_JWT_SECRET"
