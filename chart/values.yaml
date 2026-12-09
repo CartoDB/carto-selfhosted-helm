@@ -13,6 +13,8 @@ appConfigValues:
   s3ForcePathStyle: false
   ## @param appConfigValues.aiFeaturesEnabled Enable the AI features
   aiFeaturesEnabled: false
+  ## @param appConfigValues.cartoAiDefaultOn Turn on CARTO AI for every new organization. Takes effect only when `appConfigValues.aiFeaturesEnabled` is true and CARTO-managed models are available; organizations that already exist keep their setting
+  cartoAiDefaultOn: true
   ## @param appConfigValues.publicEventsApiEnabled Enable the public events API
   publicEventsApiEnabled: false
   disconnected:

@@ -84,6 +84,7 @@ spec:
     ## App Config Values
     appConfigValues:
       aiFeaturesEnabled: repl{{ if ConfigOptionEquals "aiFeaturesEnabled" "1"}}truerepl{{ else }}falserepl{{ end }}
+      cartoAiDefaultOn: repl{{ if ConfigOptionEquals "cartoAiDefaultOn" "1"}}truerepl{{ else }}falserepl{{ end }}
       publicEventsApiEnabled: repl{{ if ConfigOptionEquals "publicEventsApiEnabled" "1"}}truerepl{{ else }}falserepl{{ end }}
       # domain
       selfHostedDomain: '{{repl ConfigOption "cartoSelfHostedDomain" }}'
