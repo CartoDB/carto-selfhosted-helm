@@ -55,3 +55,6 @@ jobs:
 
       - name: Verify aiproxy disables the Prisma update check
         run: bash chart/tests/test-aiproxy-prisma-checkpoint.sh
+
+      - name: Verify disconnected installs require no internet preflight
+        run: bash chart/tests/test-disconnected-preflight-analyzers.sh
