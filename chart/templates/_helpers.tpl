@@ -1775,6 +1775,8 @@ LITELLM_DATABASE_SSL_MODE: {{ include "carto.aiProxy.databaseSslMode" . | quote 
 LITELLM_LOG_LEVEL: {{ ternary "DEBUG" "INFO" (eq .Values.appConfigValues.logLevel "debug") | quote }}
 {{- /* Use the model cost map bundled in the image instead of fetching it from GitHub at startup */}}
 LITELLM_LOCAL_MODEL_COST_MAP: "True"
+{{- /* Stop the Prisma CLI that applies the migrations from calling its public update-check endpoint */}}
+CHECKPOINT_DISABLE: "1"
 LITELLM_MIGRATION_DIR: "/app/migrations"
 LITELLM_REDIS_DB: "1"
 LITELLM_REDIS_HOST: {{ include "carto.redis.host" . | quote }}

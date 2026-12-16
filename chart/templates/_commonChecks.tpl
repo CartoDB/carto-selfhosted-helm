@@ -349,10 +349,12 @@ NOTE: Remember that with the ingress testing mode the components are not deploye
 
   {{/*
   Disconnected installs run the event bus in-cluster and reach no internet endpoint, so the Pub/Sub
-  publish/listen check and every egress check would block an air-gapped install.
+  publish/listen check, every egress check and the service account check (which reads a Google Cloud
+  Storage bucket) would block an air-gapped install.
   */}}
   {{- if (include "carto.disconnected.enabled" .) }}
   {{- $_ := unset $preflightsDict "EgressRequirementsValidator" -}}
+  {{- $_ := unset $preflightsDict "ServiceAccountValidator" -}}
   {{- else }}
   {{- $_ := set $preflightsDict "PubSubValidator" (list "Check_publish_and_listen_to_topic") -}}
   {{- end }}
