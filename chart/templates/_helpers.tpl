@@ -1907,6 +1907,16 @@ routes check. A YAML list, for concat with the component's own list.
 {{- end -}}
 {{- end -}}
 
+{{/*
+Secret env vars workspace-subscriber adds when the AI infrastructure is enabled: the LiteLLM key
+it needs to set up CARTO AI for new organizations. A YAML list, for concat with the component's own list.
+*/}}
+{{- define "carto.workspaceSubscriber.aiSecretVars" -}}
+{{- if .Values.appConfigValues.aiFeaturesEnabled -}}
+- WORKSPACE_LITELLM_API_KEY
+{{- end -}}
+{{- end -}}
+
 {{- define "carto.nats.fullname" -}}
 {{- printf "%s-nats" (include "common.names.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}

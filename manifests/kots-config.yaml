@@ -638,7 +638,7 @@ spec:
         - name: cartoAiDefaultOn
           title: Turn on CARTO AI for new organizations
           help_text: |-
-            New organizations start with CARTO AI on. Organizations that already exist keep their setting.
+            New organizations start with CARTO AI on, using CARTO-managed models when they are available. To configure your own model providers first, turn this off: admins can turn CARTO AI on later in Settings. Organizations that already exist keep their setting.
           type: bool
           default: "1"
           when: '{{repl (ConfigOptionEquals "aiFeaturesEnabled" "1") }}'
