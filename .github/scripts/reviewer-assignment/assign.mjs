@@ -33,7 +33,7 @@ export function buildComment({
   if (selected.length > 0) {
     lines.push(dryRun ? 'Proposed reviewers (dry run):' : 'Requested reviewers:')
     for (const pick of selected) {
-      const covers = pick.covers.join(', ')
+      const covers = pick.covers.map((unit) => `\`${unit}\``).join(', ')
       const busyNote = busySelected.has(pick.login) ? ' _(marked busy)_' : ''
       lines.push(`- ${formatLogin(pick.login, dryRun)} — covers ${covers}${busyNote}`)
     }
@@ -43,7 +43,7 @@ export function buildComment({
   if (uncoverable.length > 0) {
     lines.push('Uncovered units (no eligible reviewer found):')
     for (const unit of uncoverable) {
-      lines.push(`- ${unit}`)
+      lines.push(`- \`${unit}\``)
     }
     lines.push('')
   }
@@ -51,7 +51,7 @@ export function buildComment({
   if (unitFiles.size > 0) {
     lines.push('<details><summary>Owning units</summary>', '')
     for (const [owner, files] of unitFiles) {
-      lines.push(`- ${owner}: ${files.length} file(s)`)
+      lines.push(`- \`${owner}\`: ${files.length} file(s)`)
     }
     lines.push('', '</details>', '')
   }
@@ -100,25 +100,15 @@ async function upsertComment(github, { owner, repo, issueNumber, body, existing 
   return { action: 'created', id: created.data?.id }
 }
 
-async function fetchUnitMembers(github, owner, unit, core) {
+async function fetchUnitMembers(github, owner, unit) {
   if (unit.startsWith(`@${owner}/`)) {
     const teamSlug = unit.slice(owner.length + 2)
-    try {
-      const members = await github.paginate(github.rest.teams.listMembersInOrg, {
-        org: owner,
-        team_slug: teamSlug,
-        per_page: 100,
-      })
-      return new Set(members.map((member) => member.login).filter(Boolean))
-    } catch (error) {
-      if (error?.status === 404) {
-        core.warning(
-          `Could not read members for ${unit} (404). Grant the GitHub App organization Members: read permission.`
-        )
-        return new Set()
-      }
-      throw error
-    }
+    const members = await github.paginate(github.rest.teams.listMembersInOrg, {
+      org: owner,
+      team_slug: teamSlug,
+      per_page: 100,
+    })
+    return new Set(members.map((member) => member.login).filter(Boolean))
   }
 
   if (unit.startsWith('@') && !unit.includes('/')) {
@@ -128,7 +118,7 @@ async function fetchUnitMembers(github, owner, unit, core) {
   return new Set()
 }
 
-export async function run({
+async function assign({
   github,
   context,
   core,
@@ -183,7 +173,7 @@ export async function run({
 
   const unitMembers = new Map()
   for (const unit of unitFiles.keys()) {
-    unitMembers.set(unit, await fetchUnitMembers(github, owner, unit, core))
+    unitMembers.set(unit, await fetchUnitMembers(github, owner, unit))
   }
 
   const reviews = await github.paginate(github.rest.pulls.listReviews, {
@@ -355,5 +345,16 @@ export async function run({
     loadUnavailable,
     searchTruncated,
     requestError,
+  }
+}
+
+// A GitHub API failure (for example a missing Members: read permission) must not put a red check on the PR.
+export async function run(options) {
+  try {
+    return await assign(options)
+  } catch (error) {
+    if (!Number.isInteger(error?.status)) throw error
+    options.core.warning(`Reviewer assignment skipped after GitHub API error ${error.status}: ${error.message}`)
+    return { skipped: 'api-error' }
   }
 }

@@ -554,3 +554,34 @@ test('buildComment annotates busy fallback picks and avoids pings in dry-run', (
   assert.match(body, /_\(marked busy\)_/)
   assert.doesNotMatch(body, /@alice/)
 })
+
+test('buildComment backticks unit names so they never @-mention teams', () => {
+  const body = buildComment({
+    selected: [{ login: 'alice', covers: ['@carto/core-team', '@carto/self-hosted-team'] }],
+    uncoverable: ['@carto/core-team'],
+    unitFiles: new Map([['@carto/self-hosted-team', ['a']]]),
+    dryRun: true,
+  })
+  assert.doesNotMatch(body, /(^|[^`])@carto\//m)
+})
+
+test('run fails open on API errors instead of throwing', async (t) => {
+  const workspace = makeWorkspace()
+  t.after(() => fs.rmSync(workspace, { recursive: true, force: true }))
+  const core = makeCore()
+  const { github } = makeGithub()
+  github.rest.pulls.get = async () => {
+    throw Object.assign(new Error('Forbidden'), { status: 403 })
+  }
+  const result = await run({ github, context: makeContext(), core, workspace })
+  assert.equal(result.skipped, 'api-error')
+
+  const { github: g2 } = makeGithub()
+  const base = g2.paginate
+  g2.paginate = async (method, args) => {
+    if (method === g2.rest.teams.listMembersInOrg) throw Object.assign(new Error('Forbidden'), { status: 403 })
+    return base(method, args)
+  }
+  const r2 = await run({ github: g2, context: makeContext(), core, workspace })
+  assert.equal(r2.skipped, 'api-error')
+})
