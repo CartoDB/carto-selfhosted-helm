@@ -7,7 +7,7 @@ metadata:
 spec:
   chart:
     name: carto
-    chartVersion: 1.311.1
+    chartVersion: 1.313.1
   builder:
     replicated:
       enabled: true
