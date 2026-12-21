@@ -69,7 +69,7 @@ export function parse(content) {
     if (!line || line.startsWith('#')) continue
     const parts = line.split(/\s+/)
     const [pattern, ...owners] = parts
-    if (!pattern || owners.length === 0) continue
+    if (!pattern) continue
     rules.push({ pattern, owners, regex: patternToRegex(pattern) })
   }
   return rules

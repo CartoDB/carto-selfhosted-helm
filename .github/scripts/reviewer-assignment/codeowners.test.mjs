@@ -52,6 +52,15 @@ docs/* @carto/docs
   assert.deepEqual(ownersFor(rules, 'chart/templates/foo.yaml'), ['@carto/templates'])
 })
 
+test('a pattern with no owner clears earlier matches, as on GitHub', () => {
+  const rules = parse(`
+* @carto/default
+/VERSION
+`)
+  assert.deepEqual(ownersFor(rules, 'VERSION'), [])
+  assert.deepEqual(ownersFor(rules, 'chart/values.yaml'), ['@carto/default'])
+})
+
 test('resolveOwningUnits groups changed paths by effective owner', () => {
   const rules = parse(`
 * @carto/default
@@ -100,6 +109,12 @@ test('real CODEOWNERS resolves expected owners', () => {
   ])
   assert.deepEqual(ownersFor(rules, '.claude/rules/helm-templates.md'), [
     '@CartoDB/core-team',
+    '@CartoDB/self-hosted-team',
+  ])
+
+  const releaseBump = ['VERSION', 'chart/Chart.yaml', 'manifests/kots-helm.yaml']
+  assert.equal(resolveOwningUnits(rules, releaseBump).size, 0)
+  assert.deepEqual([...resolveOwningUnits(rules, [...releaseBump, 'chart/values.yaml']).keys()], [
     '@CartoDB/self-hosted-team',
   ])
 })
