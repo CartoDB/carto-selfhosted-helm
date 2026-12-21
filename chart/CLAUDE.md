@@ -159,6 +159,37 @@ extend the validator/check dict and wire inputs through the checker's env
 blocks (files go through the `THING__FILE_CONTENT`/`THING__FILE_PATH`
 init-container convention; large CA bundles are chunked `…_01`, `…_02`).
 
+**Validator gating — avoiding chart/checker split-brain.** `_commonChecks.tpl`
+renders two coupled halves of the Troubleshoot spec: `collectors`
+(`carto.replicated.commonChecks.collectors`, the `tenant-requirements-check`
+pod and its env vars) and `analyzers`
+(`carto.replicated.commonChecks.analyzers`, which builds `$preflightsDict` and
+emits `jsonCompare` entries asserting `<Validator>.<Check>.status == "passed"`).
+If the chart chooses analyzers in `$preflightsDict` while passing a coarse
+deployment-mode flag such as `CARTO_SELFHOSTED_DISCONNECTED_ENABLED` and
+relying on the external checker image to hardcode its own skip list (for
+example, `PubSubValidator`, `ServiceAccountValidator`, or
+`EgressRequirementsValidator`), the chart and checker drift into a split-brain:
+whenever the checker image starts reporting another validator as `"skipped"`
+under that mode flag, older charts that still keep its analyzer in
+`$preflightsDict` fail preflights (`"skipped" != "passed"`), creating a brittle
+chart-before-checker rollout lockstep.
+
+Keep `_commonChecks.tpl` as the single source of truth for which validators
+run:
+
+- Drive validator selection from `_commonChecks.tpl` via `ENABLED_PREFLIGHTS`
+  (a comma-separated list of validator keys), derived from the same shared
+  logic that builds `$preflightsDict`.
+- Keep `collectors` and `analyzers` aligned through that shared logic so every
+  active `jsonCompare` analyzer corresponds to an enabled validator, and
+  excluded validators are logged as `"skipped"` by the checker without
+  tripping any analyzer.
+- Never add new per-mode mega-flags or expand
+  `CARTO_SELFHOSTED_DISCONNECTED_ENABLED` to gate more validators — treat the
+  existing `CARTO_SELFHOSTED_DISCONNECTED_ENABLED` wiring as legacy to be
+  retired once `ENABLED_PREFLIGHTS` drives the checker.
+
 Gotchas:
 
 - A collector with no analyzer collects data nobody reads.
