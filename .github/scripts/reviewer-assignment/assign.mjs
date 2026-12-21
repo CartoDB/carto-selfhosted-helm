@@ -19,7 +19,6 @@ export function buildComment({
   unitFiles = new Map(),
   dryRun = true,
   loadUnavailable = false,
-  searchTruncated = false,
   busySelected = new Set(),
   requestError = null,
 }) {
@@ -58,9 +57,6 @@ export function buildComment({
 
   if (loadUnavailable) {
     lines.push('_Review load unavailable; assignment used coverage only._', '')
-  }
-  if (searchTruncated) {
-    lines.push('_Recent review search was truncated; load may be incomplete._', '')
   }
   if (requestError) {
     lines.push(`_Reviewer request failed: ${requestError}_`, '')
@@ -129,7 +125,6 @@ async function assign({
   workspace = process.env.GITHUB_WORKSPACE || process.cwd(),
   busyLogins,
   now = new Date(),
-  loadRetrySleep,
 }) {
   const owner = context.repo.owner
   const repo = context.repo.repo
@@ -259,16 +254,13 @@ async function assign({
 
   let load = {}
   let loadUnavailable = false
-  let searchTruncated = false
   try {
     const loadResult = await fetchReviewLoad(github, {
       owner,
       repo,
       now,
-      sleep: loadRetrySleep,
     })
     load = loadResult.load || {}
-    searchTruncated = Boolean(loadResult.searchTruncated)
   } catch (error) {
     loadUnavailable = true
     core.warning(`Review load unavailable; continuing with coverage only: ${error.message}`)
@@ -321,7 +313,6 @@ async function assign({
       unitFiles,
       dryRun,
       loadUnavailable,
-      searchTruncated,
       busySelected,
       requestError,
     })
@@ -343,7 +334,6 @@ async function assign({
     uncoverable,
     dryRun,
     loadUnavailable,
-    searchTruncated,
     requestError,
   }
 }

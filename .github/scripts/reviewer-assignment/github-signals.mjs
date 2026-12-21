@@ -2,19 +2,14 @@ export const REQUEST_WINDOW_DAYS = 14
 export const PENDING_WEIGHT = 0.5
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const PAGE_SIZE = 50
-const MIN_PAGE_SIZE = 10
-const PAGE_ATTEMPTS = 3
-const SEARCH_RESULT_CAP = 1000
-const SEARCH_SLICE_DAYS = 7
-const LOAD_BUDGET_MS = 4 * 60 * 1000
+// One page covers the whole window at this repo's PR volume; load is best-effort.
+const PAGE_SIZE = 100
 const BUSY_BATCH = 50
 
 const OPEN_PRS_QUERY = `
-  query($owner: String!, $repo: String!, $first: Int!, $after: String) {
+  query($owner: String!, $repo: String!, $first: Int!) {
     repository(owner: $owner, name: $repo) {
-      pullRequests(states: OPEN, first: $first, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
-        pageInfo { hasNextPage endCursor }
+      pullRequests(states: OPEN, first: $first, orderBy: { field: UPDATED_AT, direction: DESC }) {
         nodes {
           number
           reviewRequests(first: 100) {
@@ -32,10 +27,8 @@ const OPEN_PRS_QUERY = `
 `
 
 const RECENT_PRS_QUERY = `
-  query($searchQuery: String!, $first: Int!, $after: String) {
-    search(type: ISSUE, query: $searchQuery, first: $first, after: $after) {
-      issueCount
-      pageInfo { hasNextPage endCursor }
+  query($searchQuery: String!, $first: Int!) {
+    search(type: ISSUE, query: $searchQuery, first: $first) {
       nodes {
         __typename
         ... on PullRequest {
@@ -66,55 +59,6 @@ const RECENT_PRS_QUERY = `
     }
   }
 `
-
-export function isTransientGraphqlError(error) {
-  if (!error || typeof error !== 'object') return false
-  if (typeof error.status === 'number' && error.status >= 500) return true
-  if (Array.isArray(error.errors) && error.errors.length > 0) {
-    return error.errors.every((e) => !e?.type)
-  }
-  return false
-}
-
-function defaultSleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-async function paginateGraphql(github, query, variables, connectionOf, { sleep = defaultSleep, deadline = Infinity } = {}) {
-  const nodes = []
-  let after = null
-  let first = variables.first ?? PAGE_SIZE
-
-  while (true) {
-    if (Date.now() >= deadline) break
-    let attempt = 0
-    let page
-    while (true) {
-      attempt++
-      try {
-        page = await github.graphql(query, { ...variables, first, after })
-        break
-      } catch (error) {
-        if (!isTransientGraphqlError(error) || attempt >= PAGE_ATTEMPTS) throw error
-        first = Math.max(MIN_PAGE_SIZE, Math.floor(first / 2))
-        await sleep(1000 * 2 ** (attempt - 1))
-        if (Date.now() >= deadline) return { nodes, truncated: true }
-      }
-    }
-
-    const connection = connectionOf(page)
-    const pageNodes = connection?.nodes || []
-    nodes.push(...pageNodes)
-
-    const pageInfo = connection?.pageInfo
-    if (!pageInfo?.hasNextPage || !pageInfo?.endCursor) {
-      return { nodes, truncated: false, connection }
-    }
-    after = pageInfo.endCursor
-  }
-
-  return { nodes, truncated: true }
-}
 
 export function pendingLoad(prs) {
   const load = {}
@@ -161,69 +105,24 @@ function searchTimestamp(date) {
   return date.toISOString().replace(/\.\d{3}Z$/, 'Z')
 }
 
-export async function fetchReviewLoad(
-  github,
-  { owner, repo, now = new Date(), sleep = defaultSleep, budgetMs = LOAD_BUDGET_MS } = {}
-) {
+export async function fetchReviewLoad(github, { owner, repo, now = new Date() } = {}) {
   const since = new Date(now.getTime() - REQUEST_WINDOW_DAYS * DAY_MS)
-  const deadline = Date.now() + budgetMs
+
+  const [open, recent] = await Promise.all([
+    github.graphql(OPEN_PRS_QUERY, { owner, repo, first: PAGE_SIZE }),
+    github.graphql(RECENT_PRS_QUERY, {
+      searchQuery: `repo:${owner}/${repo} is:pr updated:>=${searchTimestamp(since)}`,
+      first: PAGE_SIZE,
+    }),
+  ])
+
   const breakdown = {}
-  let searchTruncated = false
-
-  const openResult = await paginateGraphql(
-    github,
-    OPEN_PRS_QUERY,
-    { owner, repo, first: PAGE_SIZE },
-    (data) => data?.repository?.pullRequests,
-    { sleep, deadline }
-  )
-
-  const pending = pendingLoad(openResult.nodes)
-  for (const [login, count] of Object.entries(pending)) {
+  for (const [login, count] of Object.entries(pendingLoad(open?.repository?.pullRequests?.nodes))) {
     breakdown[login] = { requested: 0, pending: count }
   }
 
-  const seen = new Set()
-  const recentPrs = []
-  for (let startMs = since.getTime(); startMs < now.getTime(); startMs += SEARCH_SLICE_DAYS * DAY_MS) {
-    if (Date.now() >= deadline) {
-      searchTruncated = true
-      break
-    }
-    const endMs = Math.min(startMs + SEARCH_SLICE_DAYS * DAY_MS, now.getTime())
-    const start = new Date(startMs)
-    const end = new Date(endMs)
-    const updatedRange =
-      endMs >= now.getTime()
-        ? `updated:>=${searchTimestamp(start)}`
-        : `updated:${searchTimestamp(start)}..${searchTimestamp(end)}`
-    const searchQuery = `repo:${owner}/${repo} is:pr ${updatedRange}`
-
-    const searchResult = await paginateGraphql(
-      github,
-      RECENT_PRS_QUERY,
-      { searchQuery, first: PAGE_SIZE },
-      (data) => data?.search,
-      { sleep, deadline }
-    )
-
-    const connection = searchResult.connection
-    if (connection?.issueCount > SEARCH_RESULT_CAP) {
-      searchTruncated = true
-    }
-
-    for (const node of searchResult.nodes || []) {
-      if (node?.__typename !== 'PullRequest') continue
-      if (seen.has(node.number)) continue
-      seen.add(node.number)
-      recentPrs.push(node)
-    }
-
-    if (searchResult.truncated) searchTruncated = true
-  }
-
-  const requested = requestedCounts(recentPrs, { since })
-  for (const [login, count] of Object.entries(requested)) {
+  const recentPrs = (recent?.search?.nodes || []).filter((node) => node?.__typename === 'PullRequest')
+  for (const [login, count] of Object.entries(requestedCounts(recentPrs, { since }))) {
     breakdown[login] = breakdown[login] || { requested: 0, pending: 0 }
     breakdown[login].requested = count
   }
@@ -233,7 +132,7 @@ export async function fetchReviewLoad(
     load[login] = Math.round((entry.requested + PENDING_WEIGHT * entry.pending) * 100) / 100
   }
 
-  return { load, breakdown, searchTruncated }
+  return { load, breakdown }
 }
 
 export async function fetchBusyLogins(github, logins, { log = () => {}, warn = log } = {}) {

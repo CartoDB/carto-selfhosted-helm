@@ -142,16 +142,11 @@ test('pendingLoad and requestedCounts apply window, removals, and pending weight
   assert.deepEqual(requestedCounts(prs, { since }), { alice: 1 })
 })
 
-test('fetchReviewLoad retries transient GraphQL errors and halves page size', async () => {
+test('fetchReviewLoad combines pending requests and recent request events in one query each', async () => {
   const calls = []
   const github = {
     async graphql(query, variables) {
       calls.push({ query, variables })
-      if (query.includes('pullRequests') && variables.first === 50) {
-        const error = new Error('transient')
-        error.status = 502
-        throw error
-      }
       if (query.includes('pullRequests')) {
         return {
           repository: {
@@ -187,17 +182,14 @@ test('fetchReviewLoad retries transient GraphQL errors and halves page size', as
     },
   }
 
-  const sleeps = []
   const result = await fetchReviewLoad(github, {
     owner: 'carto',
     repo: 'repo',
     now: new Date('2026-05-15T12:00:00Z'),
-    sleep: async (ms) => sleeps.push(ms),
-    budgetMs: 60_000,
   })
 
-  assert.equal(calls.some((c) => c.query.includes('pullRequests') && c.variables.first === 25), true)
-  assert.deepEqual(sleeps, [1000])
+  assert.equal(calls.length, 2)
+  assert.equal(calls.every((c) => c.variables.first === 100), true)
   assert.deepEqual(result.breakdown.alice, { requested: 1, pending: 1 })
   assert.equal(result.load.alice, 1.5)
 })
