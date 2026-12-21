@@ -335,9 +335,10 @@ Pass the root context, or (merge (dict "preInstall" true) .) from the preflight,
 {{- end -}}
 
 {{/*
-Every preflight tenant-requirements-checker accepts in ENABLED_PREFLIGHTS, keyed by name, with the
-validator its results are logged under. The checker rejects an ENABLED_PREFLIGHTS name it does not
-know, so this lists only the checker's own preflights.
+Every preflight tenant-requirements-checker accepts in ENABLED_PREFLIGHTS, with the validator its
+results are logged under. The checker rejects an ENABLED_PREFLIGHTS name it does not know, and on
+disconnected installs reports a preflight missing here as skipped, so a new checker preflight must be
+added here in the same release.
 */}}
 {{- define "carto.tenantRequirementsChecker.preflights" -}}
 workspace-database: WorkspaceDatabaseValidator

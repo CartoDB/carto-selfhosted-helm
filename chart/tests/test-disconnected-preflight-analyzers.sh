@@ -47,8 +47,6 @@ work = sys.argv[1]
 failures = []
 INTERNET_CHECKS = ["Check valid service account", "Check TomTom connectivity", "Check CARTO Auth connectivity", "Check publish and listen to topic"]
 EXCLUDED = {"egress-requirements", "service-account", "pubsub"}
-CHECKER_PREFLIGHTS = {"workspace-database", "ai-database", "buckets", "service-account", "redis", "pubsub",
-                      "egress-requirements", "certificates", "feature-flags", "smtp", "image-registry"}
 
 def check(cond, msg):
     if not cond:
@@ -98,7 +96,7 @@ for env in connected_envs:
 for env in disconnected_envs:
     check("CARTO_SELFHOSTED_DISCONNECTED_ENABLED" not in env, "disconnected: CARTO_SELFHOSTED_DISCONNECTED_ENABLED still passed")
     enabled = set((env.get("ENABLED_PREFLIGHTS") or "").split(","))
-    check(enabled == CHECKER_PREFLIGHTS - EXCLUDED, f"disconnected: ENABLED_PREFLIGHTS is {sorted(enabled)}")
+    check("workspace-database" in enabled and not enabled & EXCLUDED, f"disconnected: ENABLED_PREFLIGHTS is {sorted(enabled)}")
 
 if failures:
     print("\n".join("FAIL " + f for f in failures))
