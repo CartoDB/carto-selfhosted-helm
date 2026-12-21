@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
-# Verify the preflight and support-bundle analyzers leave out the checks that need the
-# internet (egress and service account) on a disconnected install, and keep them on a
-# connected one.
+# Verify a disconnected install passes tenant-requirements-checker an ENABLED_PREFLIGHTS
+# without the preflights that need the internet or Pub/Sub (egress, service account, Pub/Sub)
+# and leaves their checks out of the preflight and support-bundle analyzers, while a connected
+# install runs and requires them all.
 #
 # Prerequisites: helm, python3 with PyYAML. Run `helm dependency update chart`
 # first when charts/ is stale (CI does it once upfront).
@@ -44,7 +45,10 @@ import sys, yaml
 
 work = sys.argv[1]
 failures = []
-INTERNET_CHECKS = ["Check valid service account", "Check TomTom connectivity", "Check CARTO Auth connectivity"]
+INTERNET_CHECKS = ["Check valid service account", "Check TomTom connectivity", "Check CARTO Auth connectivity", "Check publish and listen to topic"]
+EXCLUDED = {"egress-requirements", "service-account", "pubsub"}
+CHECKER_PREFLIGHTS = {"workspace-database", "ai-database", "buckets", "service-account", "redis", "pubsub",
+                      "egress-requirements", "certificates", "feature-flags", "smtp", "image-registry"}
 
 def check(cond, msg):
     if not cond:
@@ -63,6 +67,21 @@ def analyzer_checks(case):
             found.setdefault(kind, set()).update(a["jsonCompare"]["checkName"] for a in analyzers if "jsonCompare" in a)
     return found
 
+def checker_env(case):
+    envs = []
+    for d in yaml.safe_load_all(open(f"{work}/{case}.rendered")):
+        if not d or d["kind"] != "Secret":
+            continue
+        if d["metadata"].get("labels", {}).get("troubleshoot.sh/kind") not in ("preflight", "support-bundle"):
+            continue
+        for spec in (d.get("stringData") or {}).values():
+            for collector in (yaml.safe_load(spec).get("spec") or {}).get("collectors") or []:
+                pod = collector.get("runPod")
+                if pod and pod.get("name") == "tenant-requirements-check":
+                    for container in pod["podSpec"]["containers"]:
+                        envs.append({e["name"]: e.get("value") for e in container.get("env") or []})
+    return envs
+
 connected = analyzer_checks("connected")
 disconnected = analyzer_checks("disconnected")
 for kind in ("preflight", "support-bundle"):
@@ -70,6 +89,16 @@ for kind in ("preflight", "support-bundle"):
     for name in INTERNET_CHECKS:
         check(name in connected.get(kind, set()), f"connected {kind}: '{name}' missing")
         check(name not in disconnected.get(kind, set()), f"disconnected {kind}: '{name}' still required")
+
+connected_envs = checker_env("connected")
+disconnected_envs = checker_env("disconnected")
+check(len(connected_envs) == 2 and len(disconnected_envs) == 2, "checker collector not rendered in both specs")
+for env in connected_envs:
+    check("ENABLED_PREFLIGHTS" not in env, "connected: ENABLED_PREFLIGHTS set")
+for env in disconnected_envs:
+    check("CARTO_SELFHOSTED_DISCONNECTED_ENABLED" not in env, "disconnected: CARTO_SELFHOSTED_DISCONNECTED_ENABLED still passed")
+    enabled = set((env.get("ENABLED_PREFLIGHTS") or "").split(","))
+    check(enabled == CHECKER_PREFLIGHTS - EXCLUDED, f"disconnected: ENABLED_PREFLIGHTS is {sorted(enabled)}")
 
 if failures:
     print("\n".join("FAIL " + f for f in failures))

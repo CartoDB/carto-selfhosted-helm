@@ -205,10 +205,9 @@ Pass the root context, or (merge (dict "preInstall" true) .) from the preflight,
               - name: OVERRIDDEN_FEATURE_FLAGS
                 value: {{ include "carto.featureFlags.overriddenFeatureFlags" . | quote }}
               {{- end }}
-              {{- if (include "carto.disconnected.enabled" .) }}
-              {{- /* The checker reports its Pub/Sub check as skipped, which is why the analyzers leave PubSubValidator out */}}
-              - name: CARTO_SELFHOSTED_DISCONNECTED_ENABLED
-                value: "true"
+              {{- with (include "carto.tenantRequirementsChecker.enabledPreflights" .) }}
+              - name: ENABLED_PREFLIGHTS
+                value: {{ . | quote }}
               {{- end }}
               {{- if (include "carto.imagePullCheck.enabled" .) }}
               - name: IMAGE_PULL_CHECK_IMAGE
@@ -336,6 +335,55 @@ Pass the root context, or (merge (dict "preInstall" true) .) from the preflight,
 {{- end -}}
 
 {{/*
+Every preflight tenant-requirements-checker accepts in ENABLED_PREFLIGHTS, keyed by name, with the
+validator its results are logged under. The checker rejects an ENABLED_PREFLIGHTS name it does not
+know, so this lists only the checker's own preflights.
+*/}}
+{{- define "carto.tenantRequirementsChecker.preflights" -}}
+workspace-database: WorkspaceDatabaseValidator
+ai-database: AiDatabaseValidator
+buckets: BucketsValidator
+service-account: ServiceAccountValidator
+redis: RedisValidator
+pubsub: PubSubValidator
+egress-requirements: EgressRequirementsValidator
+certificates: CertificatesValidator
+feature-flags: FeatureFlagsValidator
+smtp: SmtpValidator
+image-registry: ImageRegistryValidator
+{{- end -}}
+
+{{/*
+Preflights the checker leaves out, reporting their checks as skipped, and the analyzers drop.
+Disconnected installs run the event bus in-cluster and reach no internet endpoint, so the Pub/Sub
+publish/listen check, every egress check and the service account check (which reads a Google Cloud
+Storage bucket) would block an air-gapped install.
+*/}}
+{{- define "carto.tenantRequirementsChecker.excludedPreflights" -}}
+{{- if (include "carto.disconnected.enabled" .) -}}
+{{- list "egress-requirements" "service-account" "pubsub" | toYaml -}}
+{{- else -}}
+[]
+{{- end -}}
+{{- end -}}
+
+{{/*
+ENABLED_PREFLIGHTS for the checker: every preflight but the excluded ones, or empty to run them all.
+*/}}
+{{- define "carto.tenantRequirementsChecker.enabledPreflights" -}}
+{{- $excluded := include "carto.tenantRequirementsChecker.excludedPreflights" . | fromYamlArray -}}
+{{- if $excluded -}}
+{{- $enabled := list -}}
+{{- range $name, $_ := include "carto.tenantRequirementsChecker.preflights" . | fromYaml -}}
+{{- if not (has $name $excluded) -}}
+{{- $enabled = append $enabled $name -}}
+{{- end -}}
+{{- end -}}
+{{- join "," $enabled -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 Return common analyzers for preflights and support-bundle.
 NOTE: Remember that with the ingress testing mode the components are not deployed, so take it into account when adding a new preflight!!
 */}}
@@ -345,18 +393,11 @@ NOTE: Remember that with the ingress testing mode the components are not deploye
       "ServiceAccountValidator" (list "Check_valid_service_account")
       "BucketsValidator" (list "Check_assets_bucket" "Check_temp_bucket")
       "EgressRequirementsValidator" (list "Check_CARTO_Auth_connectivity" "Check_PubSub_connectivity" "Check_Google_Storage_connectivity" "Check_release_channels_connectivity" "Check_Google_Storage_connectivity" "Check_CARTO_images_registry_connectivity" "Check_TomTom_connectivity" "Check_TravelTime_connectivity")
+      "PubSubValidator" (list "Check_publish_and_listen_to_topic")
   }}
-
-  {{/*
-  Disconnected installs run the event bus in-cluster and reach no internet endpoint, so the Pub/Sub
-  publish/listen check, every egress check and the service account check (which reads a Google Cloud
-  Storage bucket) would block an air-gapped install.
-  */}}
-  {{- if (include "carto.disconnected.enabled" .) }}
-  {{- $_ := unset $preflightsDict "EgressRequirementsValidator" -}}
-  {{- $_ := unset $preflightsDict "ServiceAccountValidator" -}}
-  {{- else }}
-  {{- $_ := set $preflightsDict "PubSubValidator" (list "Check_publish_and_listen_to_topic") -}}
+  {{- $checkerPreflights := include "carto.tenantRequirementsChecker.preflights" . | fromYaml }}
+  {{- range $name := include "carto.tenantRequirementsChecker.excludedPreflights" . | fromYamlArray }}
+  {{- $_ := unset $preflightsDict (get $checkerPreflights $name) -}}
   {{- end }}
   
   {{/* Add optional analyzers to the preflightsDict */}}
