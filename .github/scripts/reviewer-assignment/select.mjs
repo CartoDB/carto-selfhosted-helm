@@ -32,7 +32,24 @@ export function selectReviewers({ units, candidates, load = {}, lambda = 0.25, s
     for (const unit of pick.covers) uncovered.delete(unit)
   }
 
-  return { selected, uncoverable: [...uncovered] }
+  return { selected: dropRedundant(selected, units), uncoverable: [...uncovered] }
+}
+
+// A greedy pick can be made redundant by a later one that covers the same units
+// as part of a wider cover; keep the request count minimal.
+function dropRedundant(selected, units) {
+  const kept = [...selected]
+  for (let i = 0; i < kept.length; ) {
+    const later = kept.slice(i + 1)
+    const owner = (unit) => later.find((s) => units.get(unit)?.has(s.login))
+    if (kept[i].covers.every(owner)) {
+      for (const unit of kept[i].covers) owner(unit).covers.push(unit)
+      kept.splice(i, 1)
+    } else {
+      i++
+    }
+  }
+  return kept
 }
 
 export function latestRequestEvents(timeline) {

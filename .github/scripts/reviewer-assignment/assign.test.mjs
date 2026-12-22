@@ -36,6 +36,25 @@ test('selectReviewers picks minimum cross-team cover and is deterministic', () =
   assert.deepEqual(a.uncoverable, [])
 })
 
+test('selectReviewers drops a pick whose units a later pick also covers', () => {
+  const units = new Map([
+    ['@carto/core-team', new Set(['alice', 'carol'])],
+    ['@carto/self-hosted-team', new Set(['alice'])],
+  ])
+  for (let seed = 1; seed <= 50; seed++) {
+    const { selected, uncoverable } = selectReviewers({
+      units,
+      candidates: ['alice', 'carol'],
+      load: { alice: 3, carol: 0 },
+      lambda: 0.25,
+      seed,
+    })
+    assert.deepEqual(uncoverable, [])
+    assert.equal(selected.length, 1, `seed ${seed}: ${selected.map((s) => s.login)}`)
+    assert.deepEqual(selected[0].covers.sort(), ['@carto/core-team', '@carto/self-hosted-team'])
+  }
+})
+
 test('selectReviewers uses load penalty and seeded tie-break', () => {
   const units = new Map([['@carto/self-hosted-team', new Set(['alice', 'bob'])]])
   const byLoad = selectReviewers({
