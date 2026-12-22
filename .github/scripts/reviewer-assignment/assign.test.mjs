@@ -239,7 +239,7 @@ test('fetchBusyLogins skips bots, reads busy status, and fail-opens on partial e
 
   assert.deepEqual([...busy].sort(), ['alice'])
   assert.equal(core.messages.warning.some((m) => m.includes('partial GraphQL error')), true)
-  assert.equal(core.messages.info.some((m) => m.includes('Busy on GitHub (1): alice')), true)
+  assert.deepEqual(core.messages.info, ['Busy on GitHub: 1 candidate(s)'])
 })
 
 function makeWorkspace() {

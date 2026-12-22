@@ -172,7 +172,7 @@ export async function fetchBusyLogins(github, logins, { log = () => {}, warn = l
   }
 
   if (busy.size > 0) {
-    log(`Busy on GitHub (${busy.size}): ${[...busy].sort().join(', ')}`)
+    log(`Busy on GitHub: ${busy.size} candidate(s)`)
   }
   return busy
 }
