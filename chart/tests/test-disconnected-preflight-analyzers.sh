@@ -20,6 +20,7 @@ cd "$CHART_DIR"
 
 cat > "$WORK_DIR/disconnected.yaml" <<'YAML'
 appConfigValues:
+  aiFeaturesEnabled: true
   disconnected:
     enabled: true
     protocol: oidc
@@ -36,6 +37,16 @@ cartoSecrets:
     value: x
   encryptionSecretKey:
     value: x
+cartoConfigValues:
+  featureFlagsOverrides:
+    - name: x
+      value: true
+internalRedis:
+  enabled: false
+externalRedis:
+  host: redis.example.com
+  tlsEnabled: true
+  tlsCA: x
 YAML
 
 helm template carto . -n test --set replicated.enabled=true > "$WORK_DIR/connected.rendered"
