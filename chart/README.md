@@ -2046,6 +2046,8 @@ To install, upgrade or uninstall this chart, please refer to [the root README.md
 | `gateway.listeners.http.name`                                     | HTTP listener name                                                         | `http`                                            |
 | `gateway.listeners.http.port`                                     | HTTP listener port                                                         | `80`                                              |
 | `gateway.address.type`                                            | AddressType defines how a network address is represented as a text string. | `NamedAddress`                                    |
+| `gateway.staticIP.enabled`                                        | Use a pre-created static IP for the Gateway address                        | `false`                                           |
+| `gateway.staticIP.value`                                          | Name of the pre-created static IP address                                  | `""`                                              |
 | `gateway.annotations`                                             | Additional annotations for the gateway resource.                           | `{}`                                              |
 
 ### ai-api Deployment Parameters
