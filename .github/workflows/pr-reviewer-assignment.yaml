@@ -1,0 +1,87 @@
+name: PR Reviewer Assignment
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: PR number to compute assignment for
+        required: true
+      dry_run:
+        description: "'false' to actually request reviewers"
+        default: 'true'
+      debug:
+        description: "'true' to post/update the explanatory sticky comment"
+        default: 'true'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reviewer-assignment-${{ github.event_name }}-${{ github.event.pull_request.number || inputs.pr_number }}
+  cancel-in-progress: true
+
+jobs:
+  assign:
+    # Skip forks (no secrets), drafts, and release/* head branches (automated version bumps).
+    # Keyed on head_ref so Renovate PRs and bugfix PRs targeting a release branch still assign.
+    if: >-
+      github.event_name == 'workflow_dispatch' || (
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        !github.event.pull_request.draft &&
+        !startsWith(github.head_ref, 'release/')
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Generate app token
+        id: app-token
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          app-id: ${{ secrets.PR_REVIEWER_APP_ID }}
+          private-key: ${{ secrets.PR_REVIEWER_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: read
+          permission-members: read
+          permission-pull-requests: write
+
+      # Pinned to the base ref on pull_request so a PR cannot modify the scripts or CODEOWNERS
+      # executed next to the app token.
+      - name: Checkout assignment scripts (base ref)
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref || '' }}
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Compute cover and request reviewers
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || vars.REVIEWER_ASSIGNMENT_DRY_RUN }}
+          DEBUG: ${{ github.event_name == 'workflow_dispatch' && inputs.debug || vars.REVIEWER_ASSIGNMENT_DEBUG }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+        with:
+          github-token: ${{ steps.app-token.outputs.token }}
+          retries: 3
+          script: |
+            const fs = require('fs')
+            const { pathToFileURL } = require('url')
+            const script = `${process.env.GITHUB_WORKSPACE}/.github/scripts/reviewer-assignment/assign.mjs`
+            if (!fs.existsSync(script)) {
+              return core.info('Assignment scripts not on the base branch yet — skipping')
+            }
+            const { run } = await import(pathToFileURL(script).href)
+            const prNumber = process.env.PR_NUMBER ? Number(process.env.PR_NUMBER) : undefined
+            await run({
+              github,
+              context,
+              core,
+              dryRun: process.env.DRY_RUN !== 'false',
+              debug: process.env.DEBUG === 'true',
+              prNumber,
+              ignoreDraft: Boolean(prNumber)
+            })

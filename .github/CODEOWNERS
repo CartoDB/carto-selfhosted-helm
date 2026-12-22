@@ -1,6 +1,16 @@
 # Review routing only: branch protection does not require code-owner approval,
 # so these entries auto-request reviewers and nothing more.
 #
+# Default owner for the chart, manifests, and tooling.
+*                     @CartoDB/self-hosted-team
+
+# Files a release bump PR rewrites. A pattern with no owner clears the default
+# above, so the release/* PRs the assignment workflow skips do not request the
+# team either.
+/VERSION
+/chart/Chart.yaml
+/manifests/kots-helm.yaml
+
 # Guardrail surfaces: agent instructions and CI.
 /AGENTS.md            @CartoDB/core-team @CartoDB/self-hosted-team
 /CLAUDE.md            @CartoDB/core-team @CartoDB/self-hosted-team
