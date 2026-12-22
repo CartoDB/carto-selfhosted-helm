@@ -342,6 +342,7 @@ added here in the same release.
 */}}
 {{- define "carto.tenantRequirementsChecker.preflights" -}}
 workspace-database: WorkspaceDatabaseValidator
+accounts-database: AccountsDatabaseValidator
 ai-database: AiDatabaseValidator
 buckets: BucketsValidator
 service-account: ServiceAccountValidator

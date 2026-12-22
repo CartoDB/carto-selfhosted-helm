@@ -3,7 +3,8 @@
 # Verify a disconnected install passes tenant-requirements-checker an ENABLED_PREFLIGHTS
 # without the preflights that need the internet or Pub/Sub (egress, service account, Pub/Sub)
 # and leaves their checks out of the preflight and support-bundle analyzers, while a connected
-# install runs and requires them all.
+# install runs and requires them all. Every validator the disconnected analyzers read must have
+# its preflight in ENABLED_PREFLIGHTS.
 #
 # Prerequisites: helm, python3 with PyYAML. Run `helm dependency update chart`
 # first when charts/ is stale (CI does it once upfront).
@@ -41,18 +42,19 @@ helm template carto . -n test --set replicated.enabled=true > "$WORK_DIR/connect
 helm template carto . -n test --set replicated.enabled=true -f "$WORK_DIR/disconnected.yaml" > "$WORK_DIR/disconnected.rendered"
 
 python3 - "$WORK_DIR" <<'PY'
-import sys, yaml
+import re, sys, yaml
 
 work = sys.argv[1]
 failures = []
 INTERNET_CHECKS = ["Check valid service account", "Check TomTom connectivity", "Check CARTO Auth connectivity", "Check publish and listen to topic"]
+CHECKER_LOG = "tenant-requirements-check/tenant-requirements-check.log"
 EXCLUDED = {"egress-requirements", "service-account", "pubsub"}
 
 def check(cond, msg):
     if not cond:
         failures.append(msg)
 
-def analyzer_checks(case):
+def analyzer_fields(case, read):
     found = {}
     for d in yaml.safe_load_all(open(f"{work}/{case}.rendered")):
         if not d or d["kind"] != "Secret":
@@ -62,8 +64,19 @@ def analyzer_checks(case):
             continue
         for spec in (d.get("stringData") or {}).values():
             analyzers = (yaml.safe_load(spec).get("spec") or {}).get("analyzers") or []
-            found.setdefault(kind, set()).update(a["jsonCompare"]["checkName"] for a in analyzers if "jsonCompare" in a)
+            found.setdefault(kind, set()).update(read(a["jsonCompare"]) for a in analyzers if "jsonCompare" in a and a["jsonCompare"]["fileName"] == CHECKER_LOG)
     return found
+
+def analyzer_checks(case):
+    return analyzer_fields(case, lambda compare: compare["checkName"])
+
+def analyzer_validators(case):
+    return set().union(*analyzer_fields(case, lambda compare: compare["path"].split(".")[0]).values())
+
+def preflight_by_validator():
+    template = open("templates/_commonChecks.tpl").read()
+    body = re.search(r'define "carto\.tenantRequirementsChecker\.preflights" -}}\n(.*?)\n{{- end', template, re.S).group(1)
+    return {validator: name for name, validator in yaml.safe_load(body).items()}
 
 def checker_env(case):
     envs = []
@@ -90,13 +103,18 @@ for kind in ("preflight", "support-bundle"):
 
 connected_envs = checker_env("connected")
 disconnected_envs = checker_env("disconnected")
+preflights = preflight_by_validator()
+required_validators = analyzer_validators("disconnected")
+check(required_validators, "disconnected: no analyzer reads a validator")
 check(len(connected_envs) == 2 and len(disconnected_envs) == 2, "checker collector not rendered in both specs")
 for env in connected_envs:
     check("ENABLED_PREFLIGHTS" not in env, "connected: ENABLED_PREFLIGHTS set")
 for env in disconnected_envs:
     check("CARTO_SELFHOSTED_DISCONNECTED_ENABLED" not in env, "disconnected: CARTO_SELFHOSTED_DISCONNECTED_ENABLED still passed")
     enabled = set((env.get("ENABLED_PREFLIGHTS") or "").split(","))
-    check("workspace-database" in enabled and not enabled & EXCLUDED, f"disconnected: ENABLED_PREFLIGHTS is {sorted(enabled)}")
+    check({"workspace-database", "accounts-database"} <= enabled and not enabled & EXCLUDED, f"disconnected: ENABLED_PREFLIGHTS is {sorted(enabled)}")
+    for validator in sorted(required_validators):
+        check(preflights.get(validator) in enabled, f"disconnected: {validator} is required but its preflight is not in ENABLED_PREFLIGHTS")
 
 if failures:
     print("\n".join("FAIL " + f for f in failures))
