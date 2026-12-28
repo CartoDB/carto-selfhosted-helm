@@ -6411,6 +6411,11 @@ gateway:
   ## Use NamedAddress to pass the Static IP name value
   address:
     type: NamedAddress
+  ## @param gateway.staticIP.enabled Use a pre-created static IP for the Gateway address
+  ## @param gateway.staticIP.value Name of the pre-created static IP address
+  staticIP:
+    enabled: false
+    value: ""
   ## @param gateway.annotations Additional annotations for the gateway resource.
   annotations: {}
 
