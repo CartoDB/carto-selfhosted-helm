@@ -97,6 +97,10 @@ spec:
       awsS3Region: '{{repl ConfigOption "storageBucketsAwsS3Region" }}'
       s3ForcePathStyle: repl{{ if ConfigOptionEquals "storageBucketsS3ForcePathStyle" "1"}}truerepl{{ else }}falserepl{{ end }}
       azureStorageAccount: '{{repl ConfigOption "storageBucketsAzureStorageAccount"}}'
+      # imports
+      importBlockPrivateSourceHosts: repl{{ if ConfigOptionEquals "importBlockPrivateSourceHosts" "0"}}falserepl{{ else }}truerepl{{ end }}
+      importAllowedIpRanges: '{{repl ConfigOption "importAllowedIpRanges" }}'
+      importBlockedDomains: '{{repl ConfigOption "importBlockedDomains" }}'
       # other config
       bigqueryOauth2ClientId: '{{repl ConfigOption "bigqueryOauthClientID" }}'
       deploymentType: repl{{ if ConfigOptionEquals "isEmbeddedCluster" "true"}}singleVM-kotsrepl{{ else }}k8s-kotsrepl{{ end }}

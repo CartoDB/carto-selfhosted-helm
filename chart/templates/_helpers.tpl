@@ -2092,6 +2092,15 @@ REACT_APP_OIDC_CLIENT_ID: {{ .Values.appConfigValues.disconnected.spaClient.clie
 {{- end -}}
 
 {{/*
+Shared by import-api, import-worker and the tenant-requirements-checker so the preflight validates the rules the app uses.
+*/}}
+{{- define "carto.importSources.env" -}}
+IMPORT_BLOCK_PRIVATE_SOURCE_HOSTS: {{ .Values.appConfigValues.importBlockPrivateSourceHosts | quote }}
+IMPORT_ALLOWED_IP_RANGES: {{ join "," .Values.appConfigValues.importAllowedIpRanges | quote }}
+IMPORT_BLOCKED_DOMAINS: {{ join "," .Values.appConfigValues.importBlockedDomains | quote }}
+{{- end -}}
+
+{{/*
 Shared by accounts-api and the tenant-requirements-checker so the preflight validates the relay the app uses.
 */}}
 {{- define "carto.smtp.enabled" -}}

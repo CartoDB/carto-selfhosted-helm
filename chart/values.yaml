@@ -68,6 +68,12 @@ appConfigValues:
   httpCacheEnabled: true
   ## @param appConfigValues.importAwsRoleArn ARN Role to be used to import files from the bucket
   importAwsRoleArn: ""
+  ## @param appConfigValues.importBlockPrivateSourceHosts Block imports from private IP addresses. Setting it to `false` lets imports read any internal address: prefer `appConfigValues.importAllowedIpRanges`
+  importBlockPrivateSourceHosts: true
+  ## @param appConfigValues.importAllowedIpRanges List of private IPs and CIDR ranges that imports can read (e.g. `10.20.0.0/16`). Domains are not accepted. If your own storage has a private address, add it too or file uploads and exports will fail. Loopback and cloud metadata addresses are always blocked
+  importAllowedIpRanges: []
+  ## @param appConfigValues.importBlockedDomains List of domains that imports cannot read. `*` matches any text (e.g. `*.intranet.example.com`)
+  importBlockedDomains: []
   ## @param appConfigValues.exportAwsRoleArn ARN Role to be used to export files from the app
   exportAwsRoleArn: ""
   ## @param appConfigValues.workspaceImportsBucket Bucket to be used to store metadata of the workspace
