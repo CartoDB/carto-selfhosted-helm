@@ -14,6 +14,9 @@ inputs:
   trigger-action:
     description: "Action that triggered the release"
     required: true
+  required:
+    description: "Whether customers must install this release before any later one"
+    default: "false"
   workload-identity-provider:
     description: "Workload Identity Federation provider resource name for Google Cloud auth"
     default: projects/1086647180948/locations/global/workloadIdentityPools/github-actions-pool/providers/github-carto-selfhosted-helm
@@ -110,4 +113,5 @@ runs:
           --version "${{inputs.version}}" \
           --release-notes "${{ inputs.release-notes }}" \
           --ensure-channel \
+          --required="${{ inputs.required }}" \
           --debug

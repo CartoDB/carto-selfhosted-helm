@@ -26,6 +26,14 @@ jobs:
             echo "version=$(yq .version -r chart/Chart.yaml)" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Check Embedded Cluster Kubernetes minor
+        id: k8s-minor
+        if: github.event.action == 'released'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.release-info.outputs.version }}
+        run: .github/scripts/embedded-cluster/check-k8s-minor.sh "$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Publish release
         uses: ./.github/actions/publish-release
         with:
@@ -33,6 +41,7 @@ jobs:
           version: ${{ steps.release-info.outputs.version }}
           release-notes: "CARTO Self-Hosted ${{ steps.release-info.outputs.version }}"
           trigger-action: ${{ github.event.action }}
+          required: ${{ steps.k8s-minor.outputs.required || 'false' }}
           replicated-api-token: ${{ secrets.REPLICATED_API_TOKEN }}
 
       - name: Slack notification

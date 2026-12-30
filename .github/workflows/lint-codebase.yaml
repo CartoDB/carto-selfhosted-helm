@@ -83,6 +83,18 @@ jobs:
           fi
           echo "All resources.limits are within ${MAX_CPU_M}m CPU / ${MAX_MEMORY_MI}Mi."
 
+  check-embedded-cluster-k8s-minor:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+      - name: Check Embedded Cluster Kubernetes minor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/embedded-cluster/check-k8s-minor.sh
+
   helm-readme-generator:
     runs-on: ubuntu-24.04
     steps:

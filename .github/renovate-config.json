@@ -18,7 +18,7 @@
       ],
       "depNameTemplate": "replicatedhq/embedded-cluster",
       "datasourceTemplate": "github-releases",
-      "versioningTemplate": "loose"
+      "versioningTemplate": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+(?<compatibility>k8s-\\d+\\.\\d+)$"
     }
   ],
   "packageRules": [
