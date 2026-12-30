@@ -386,6 +386,13 @@ NOTE: Remember that with the ingress testing mode the components are not deploye
   {{- $_ := set $preflightsDict "BucketsValidator" (concat (index $preflightsDict "BucketsValidator") (list "Check_assets_bucket_CORS_sanity_check" "Check_temp_bucket_CORS_sanity_check")) -}}
 
   {{/*
+  Uploads and exports go through the temp bucket, so its address must not be blocked for imports.
+  */}}
+  {{- $importSourceCheck := "Check_temp_bucket_is_an_allowed_import_source" -}}
+  {{- $_ := set $preflightsDict "BucketsValidator" (append (index $preflightsDict "BucketsValidator") $importSourceCheck) -}}
+  {{- $preflightFailHints := dict $importSourceCheck ". In Helm these settings are appConfigValues.importAllowedIpRanges and appConfigValues.importBlockedDomains; in the Admin Console, they are in Advanced Config." -}}
+
+  {{/*
   We push conditionally new analyzers for the feature flags if the customer defined overridden feature flags
   */}}
   {{- if (include "carto.featureFlags.enabled" .) }}
@@ -460,7 +467,7 @@ NOTE: Remember that with the ingress testing mode the components are not deploye
       {{- else }}
         - fail:
             when: "false"
-            message: "{{ printf "{{ .%s.%s.info }}" $preflight $preflightCheckName }}"
+            message: "{{ printf "{{ .%s.%s.info }}" $preflight $preflightCheckName }}{{ get $preflightFailHints $preflightCheckName }}"
       {{- end }}  
   {{- end }}
   {{- end }}
@@ -658,6 +665,10 @@ Return customer values to use in preflights and support-bundle
     value: {{ .Values.appConfigValues.storageProvider | quote }}
   - name: WORKSPACE_IMPORTS_PROVIDER
     value: {{ .Values.appConfigValues.storageProvider | quote }}
+  {{- range $name, $value := (include "carto.importSources.env" . | fromYaml) }}
+  - name: {{ $name }}
+    value: {{ $value | quote }}
+  {{- end }}
   - name: WORKSPACE_THUMBNAILS_PUBLIC
     value: {{ .Values.appConfigValues.workspaceThumbnailsPublic | quote }}
   - name: WORKSPACE_IMPORTS_PUBLIC

@@ -754,6 +754,20 @@ spec:
           help_text: |-
             PEM-encoded CA certificate(s) added to the standard trusted CAs (extends, does not replace them) for outbound TLS — verifying servers CARTO connects to that are signed by a private or self-signed CA (e.g. a private-CA S3-compatible store). Paste multiple concatenated PEM blocks if needed. Leave empty if not needed.
 
+        ## Imports
+        - name: importAllowedIpRanges
+          title: Private IPs allowed for imports
+          help_text: |-
+            Comma-separated private IPs and CIDR ranges that imports can read, e.g. `10.20.0.0/16,10.30.1.5`. Domains are not accepted. If your own storage has a private address, add it too or file uploads and exports will fail.
+          type: text
+          required: false
+        - name: importBlockedDomains
+          title: Domains blocked for imports
+          help_text: |-
+            Comma-separated domains that imports cannot read. `*` matches any text, e.g. `*.intranet.example.com`.
+          type: text
+          required: false
+
         ## SSO
         - name: ssoEnabled
           title: Single Sign-On
